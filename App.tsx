@@ -1,0 +1,197 @@
+
+import React, { useState, useEffect } from 'react';
+import { 
+  LayoutDashboard, 
+  Network, 
+  Terminal, 
+  Activity, 
+  Database, 
+  Search, 
+  Zap, 
+  Settings,
+  Link,
+  Unlink
+} from 'lucide-react';
+import { NetworkDevice, DeploymentLog } from './types';
+import Dashboard from './components/Dashboard';
+import Inventory from './components/Inventory';
+import Orchestrator from './components/Orchestrator';
+import Discovery from './components/Discovery';
+import Monitoring from './components/Monitoring';
+import Logs from './components/Logs';
+
+const INITIAL_DEVICES: NetworkDevice[] = [
+  { id: '1', name: 'CORE-SW-01', ip: '192.168.1.1', vendor: 'Cisco', model: 'Catalyst 9300', status: 'Online', protocol: 'SSH', cpuUsage: 12, memoryUsage: 45, uptime: '142d 04h', lastBackup: '2023-10-25' },
+  { id: '2', name: 'EDGE-RT-01', ip: '10.0.0.1', vendor: 'Juniper', model: 'MX240', status: 'Online', protocol: 'NETCONF', cpuUsage: 25, memoryUsage: 68, uptime: '22d 12h', lastBackup: '2023-10-24' },
+  { id: '3', name: 'WIFI-CTRL-01', ip: '192.168.10.5', vendor: 'MikroTik', model: 'CCR1036', status: 'Warning', protocol: 'RESTCONF', cpuUsage: 88, memoryUsage: 92, uptime: '05d 01h', lastBackup: '2023-10-20' },
+];
+
+const App: React.FC = () => {
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [devices, setDevices] = useState<NetworkDevice[]>(INITIAL_DEVICES);
+  const [logs, setLogs] = useState<DeploymentLog[]>([]);
+  const [isSidebarOpen, setSidebarOpen] = useState(true);
+  const [isBridgeConnected, setBridgeConnected] = useState(false);
+  const [deploymentMode, setDeploymentMode] = useState<'Simulation' | 'Production'>('Simulation');
+
+  // Real Heartbeat Check for Local Python Bridge
+  useEffect(() => {
+    const checkBridge = async () => {
+      try {
+        // Attempt to connect to the local NetAuto Bridge (standard port 5000)
+        const response = await fetch('http://localhost:5000/status', { mode: 'cors' });
+        if (response.ok) {
+          setBridgeConnected(true);
+        } else {
+          setBridgeConnected(false);
+        }
+      } catch (e) {
+        setBridgeConnected(false);
+      }
+    };
+
+    const timer = setInterval(checkBridge, 5000);
+    checkBridge();
+    return () => clearInterval(timer);
+  }, []);
+
+  const addLog = (type: DeploymentLog['type'], message: string, deviceId: string = 'System') => {
+    const newLog: DeploymentLog = {
+      id: Math.random().toString(36).substr(2, 9),
+      timestamp: new Date().toLocaleTimeString(),
+      type,
+      message,
+      deviceId
+    };
+    setLogs(prev => [newLog, ...prev].slice(0, 100));
+  };
+
+  const menuItems = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'inventory', label: 'Device Inventory', icon: Database },
+    { id: 'discovery', label: 'Auto Discovery', icon: Search },
+    { id: 'orchestrator', label: 'AI Orchestrator', icon: Zap },
+    { id: 'monitoring', label: 'Live Metrics', icon: Activity },
+    { id: 'logs', label: 'Operations Log', icon: Terminal },
+  ];
+
+  const renderContent = () => {
+    switch (activeTab) {
+      case 'dashboard': return <Dashboard devices={devices} logs={logs} onNavigate={setActiveTab} />;
+      case 'inventory': return <Inventory devices={devices} setDevices={setDevices} onLog={addLog} />;
+      case 'orchestrator': return <Orchestrator devices={devices} onLog={addLog} deploymentMode={deploymentMode} isBridgeConnected={isBridgeConnected} />;
+      case 'discovery': return <Discovery onAddDevice={(d) => setDevices(prev => [...prev, d])} onLog={addLog} />;
+      case 'monitoring': return <Monitoring devices={devices} />;
+      case 'logs': return <Logs logs={logs} />;
+      default: return <Dashboard devices={devices} logs={logs} onNavigate={setActiveTab} />;
+    }
+  };
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-slate-950 text-slate-200">
+      <aside className={`${isSidebarOpen ? 'w-64' : 'w-20'} bg-slate-900 border-r border-slate-800 transition-all duration-300 flex flex-col`}>
+        <div className="p-6 flex items-center gap-3 border-b border-slate-800">
+          <div className="bg-blue-600 p-2 rounded-lg">
+            <Network className="w-6 h-6 text-white" />
+          </div>
+          {isSidebarOpen && <span className="font-bold text-xl tracking-tight text-white">NetAuto <span className="text-blue-500">AI</span></span>}
+        </div>
+        
+        <nav className="flex-1 mt-6 px-3 space-y-2">
+          {menuItems.map((item) => (
+            <button
+              key={item.id}
+              onClick={() => setActiveTab(item.id)}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+                activeTab === item.id 
+                ? 'bg-blue-600/10 text-blue-400 border border-blue-600/20' 
+                : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+              }`}
+            >
+              <item.icon className="w-5 h-5" />
+              {isSidebarOpen && <span className="font-medium">{item.label}</span>}
+            </button>
+          ))}
+        </nav>
+
+        <div className="p-4 border-t border-slate-800 space-y-4">
+          {isSidebarOpen && (
+            <div className={`px-4 py-3 bg-slate-950 rounded-xl border transition-colors ${isBridgeConnected ? 'border-emerald-500/20' : 'border-slate-800'}`}>
+               <p className="text-[10px] uppercase font-bold text-slate-500 mb-2">Python Bridge Status</p>
+               <div className="flex items-center gap-2">
+                 {isBridgeConnected ? (
+                   <>
+                     <Link className="w-3 h-3 text-emerald-400" />
+                     <span className="text-xs text-emerald-400 font-bold">Connected (Local)</span>
+                   </>
+                 ) : (
+                   <>
+                     <Unlink className="w-3 h-3 text-rose-400" />
+                     <span className="text-xs text-rose-400 font-bold">Bridge Offline</span>
+                   </>
+                 )}
+               </div>
+            </div>
+          )}
+          <button className="flex items-center gap-3 w-full px-4 py-3 text-slate-400 hover:text-white transition-colors">
+            <Settings className="w-5 h-5" />
+            {isSidebarOpen && <span>Settings</span>}
+          </button>
+        </div>
+      </aside>
+
+      <main className="flex-1 flex flex-col overflow-hidden">
+        <header className="h-16 bg-slate-900/50 border-b border-slate-800 flex items-center justify-between px-8 backdrop-blur-md">
+          <div className="flex items-center gap-4">
+            <h2 className="text-lg font-semibold text-white capitalize">{activeTab.replace('-', ' ')}</h2>
+            <div className="h-4 w-[1px] bg-slate-700"></div>
+            
+            <div className="flex bg-slate-950 p-1 rounded-lg border border-slate-800">
+               <button 
+                onClick={() => setDeploymentMode('Simulation')}
+                className={`px-3 py-1 text-[10px] font-bold rounded-md transition-all ${deploymentMode === 'Simulation' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-slate-500 hover:text-slate-300'}`}
+               >
+                 SIMULATION
+               </button>
+               <button 
+                onClick={() => setDeploymentMode('Production')}
+                className={`px-3 py-1 text-[10px] font-bold rounded-md transition-all ${deploymentMode === 'Production' ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/20' : 'text-slate-500 hover:text-slate-300'}`}
+               >
+                 REAL HW (BRIDGE)
+               </button>
+            </div>
+          </div>
+          
+          <div className="flex items-center gap-6">
+            <div className="relative group">
+              <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg blur opacity-20 group-hover:opacity-50 transition duration-1000 group-hover:duration-200"></div>
+              <button 
+                onClick={() => setActiveTab('orchestrator')}
+                className="relative bg-slate-900 px-4 py-2 rounded-lg text-sm font-medium border border-slate-700 hover:border-blue-500 transition-all flex items-center gap-2"
+              >
+                <Zap className="w-4 h-4 text-blue-400" />
+                Quick Deploy
+              </button>
+            </div>
+            
+            <div className="flex items-center gap-3">
+              <div className="text-right">
+                <p className="text-xs font-medium text-slate-200 leading-none">Admin User</p>
+                <p className="text-[10px] text-slate-500">Root Privileges</p>
+              </div>
+              <div className="w-10 h-10 bg-gradient-to-tr from-slate-700 to-slate-600 rounded-full flex items-center justify-center border border-slate-700">
+                <span className="text-sm font-bold">AD</span>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div className="flex-1 overflow-y-auto p-8 scrollbar-hide">
+          {renderContent()}
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export default App;
