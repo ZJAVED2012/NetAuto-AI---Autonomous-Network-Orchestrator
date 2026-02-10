@@ -10,7 +10,13 @@ import {
   Zap, 
   Settings,
   Link,
-  Unlink
+  Unlink,
+  MessageSquare,
+  Eye,
+  MapPin,
+  Image as ImageIcon,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { NetworkDevice, DeploymentLog } from './types';
 import Dashboard from './components/Dashboard';
@@ -19,6 +25,10 @@ import Orchestrator from './components/Orchestrator';
 import Discovery from './components/Discovery';
 import Monitoring from './components/Monitoring';
 import Logs from './components/Logs';
+import AiAssistant from './components/AiAssistant';
+import VisualAnalyzer from './components/VisualAnalyzer';
+import NetworkMap from './components/NetworkMap';
+import ImageGenerator from './components/ImageGenerator';
 
 const INITIAL_DEVICES: NetworkDevice[] = [
   { id: '1', name: 'CORE-SW-01', ip: '192.168.1.1', vendor: 'Cisco', model: 'Catalyst 9300', status: 'Online', protocol: 'SSH', cpuUsage: 12, memoryUsage: 45, uptime: '142d 04h', lastBackup: '2023-10-25' },
@@ -33,23 +43,18 @@ const App: React.FC = () => {
   const [isSidebarOpen, setSidebarOpen] = useState(true);
   const [isBridgeConnected, setBridgeConnected] = useState(false);
   const [deploymentMode, setDeploymentMode] = useState<'Simulation' | 'Production'>('Simulation');
+  const [isAiDrawerOpen, setAiDrawerOpen] = useState(false);
 
-  // Real Heartbeat Check for Local Python Bridge
   useEffect(() => {
     const checkBridge = async () => {
       try {
-        // Attempt to connect to the local NetAuto Bridge (standard port 5000)
         const response = await fetch('http://localhost:5000/status', { mode: 'cors' });
-        if (response.ok) {
-          setBridgeConnected(true);
-        } else {
-          setBridgeConnected(false);
-        }
+        if (response.ok) setBridgeConnected(true);
+        else setBridgeConnected(false);
       } catch (e) {
         setBridgeConnected(false);
       }
     };
-
     const timer = setInterval(checkBridge, 5000);
     checkBridge();
     return () => clearInterval(timer);
@@ -71,6 +76,9 @@ const App: React.FC = () => {
     { id: 'inventory', label: 'Device Inventory', icon: Database },
     { id: 'discovery', label: 'Auto Discovery', icon: Search },
     { id: 'orchestrator', label: 'AI Orchestrator', icon: Zap },
+    { id: 'visual-analyzer', label: 'Vision AI', icon: Eye },
+    { id: 'network-map', label: 'Geo Mapping', icon: MapPin },
+    { id: 'image-generator', label: 'Design Visuals', icon: ImageIcon },
     { id: 'monitoring', label: 'Live Metrics', icon: Activity },
     { id: 'logs', label: 'Operations Log', icon: Terminal },
   ];
@@ -81,6 +89,9 @@ const App: React.FC = () => {
       case 'inventory': return <Inventory devices={devices} setDevices={setDevices} onLog={addLog} />;
       case 'orchestrator': return <Orchestrator devices={devices} onLog={addLog} deploymentMode={deploymentMode} isBridgeConnected={isBridgeConnected} />;
       case 'discovery': return <Discovery onAddDevice={(d) => setDevices(prev => [...prev, d])} onLog={addLog} />;
+      case 'visual-analyzer': return <VisualAnalyzer onLog={addLog} />;
+      case 'network-map': return <NetworkMap />;
+      case 'image-generator': return <ImageGenerator />;
       case 'monitoring': return <Monitoring devices={devices} />;
       case 'logs': return <Logs logs={logs} />;
       default: return <Dashboard devices={devices} logs={logs} onNavigate={setActiveTab} />;
@@ -89,106 +100,113 @@ const App: React.FC = () => {
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-950 text-slate-200">
-      <aside className={`${isSidebarOpen ? 'w-64' : 'w-20'} bg-slate-900 border-r border-slate-800 transition-all duration-300 flex flex-col`}>
-        <div className="p-6 flex items-center gap-3 border-b border-slate-800">
-          <div className="bg-blue-600 p-2 rounded-lg">
-            <Network className="w-6 h-6 text-white" />
+      {/* Sidebar */}
+      <aside className={`${isSidebarOpen ? 'w-64' : 'w-20'} bg-slate-900 border-r border-slate-800 transition-all duration-300 flex flex-col z-20 shadow-2xl`}>
+        <div className="p-6 flex items-center justify-between border-b border-slate-800">
+          <div className="flex items-center gap-3">
+            <div className="bg-blue-600 p-2 rounded-lg shadow-lg shadow-blue-600/20">
+              <Network className="w-6 h-6 text-white" />
+            </div>
+            {isSidebarOpen && <span className="font-bold text-xl tracking-tight text-white">NetAuto <span className="text-blue-500">AI</span></span>}
           </div>
-          {isSidebarOpen && <span className="font-bold text-xl tracking-tight text-white">NetAuto <span className="text-blue-500">AI</span></span>}
+          <button onClick={() => setSidebarOpen(!isSidebarOpen)} className="text-slate-500 hover:text-white transition-colors">
+            {isSidebarOpen ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
+          </button>
         </div>
         
-        <nav className="flex-1 mt-6 px-3 space-y-2">
+        <nav className="flex-1 mt-6 px-3 space-y-1 overflow-y-auto custom-scrollbar">
           {menuItems.map((item) => (
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
                 activeTab === item.id 
-                ? 'bg-blue-600/10 text-blue-400 border border-blue-600/20' 
-                : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                ? 'bg-blue-600/10 text-blue-400 border border-blue-600/20 shadow-inner' 
+                : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'
               }`}
             >
-              <item.icon className="w-5 h-5" />
-              {isSidebarOpen && <span className="font-medium">{item.label}</span>}
+              <item.icon className="w-5 h-5 shrink-0" />
+              {isSidebarOpen && <span className="font-medium text-sm whitespace-nowrap">{item.label}</span>}
             </button>
           ))}
         </nav>
 
-        <div className="p-4 border-t border-slate-800 space-y-4">
+        <div className="p-4 border-t border-slate-800 space-y-4 bg-slate-900/50">
           {isSidebarOpen && (
-            <div className={`px-4 py-3 bg-slate-950 rounded-xl border transition-colors ${isBridgeConnected ? 'border-emerald-500/20' : 'border-slate-800'}`}>
-               <p className="text-[10px] uppercase font-bold text-slate-500 mb-2">Python Bridge Status</p>
+            <div className={`px-4 py-3 bg-slate-950/80 rounded-xl border transition-colors ${isBridgeConnected ? 'border-emerald-500/20 shadow-emerald-500/5' : 'border-slate-800'}`}>
+               <p className="text-[9px] uppercase font-bold text-slate-500 mb-2">Bridge Protocol</p>
                <div className="flex items-center gap-2">
                  {isBridgeConnected ? (
                    <>
-                     <Link className="w-3 h-3 text-emerald-400" />
-                     <span className="text-xs text-emerald-400 font-bold">Connected (Local)</span>
+                     <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
+                     <span className="text-xs text-emerald-400 font-bold">Relay Active</span>
                    </>
                  ) : (
                    <>
-                     <Unlink className="w-3 h-3 text-rose-400" />
-                     <span className="text-xs text-rose-400 font-bold">Bridge Offline</span>
+                     <div className="w-1.5 h-1.5 bg-rose-500 rounded-full" />
+                     <span className="text-xs text-rose-400 font-bold">Bridge Lost</span>
                    </>
                  )}
                </div>
             </div>
           )}
-          <button className="flex items-center gap-3 w-full px-4 py-3 text-slate-400 hover:text-white transition-colors">
+          <button className="flex items-center gap-3 w-full px-4 py-3 text-slate-400 hover:text-white transition-colors text-sm font-medium">
             <Settings className="w-5 h-5" />
             {isSidebarOpen && <span>Settings</span>}
           </button>
         </div>
       </aside>
 
-      <main className="flex-1 flex flex-col overflow-hidden">
-        <header className="h-16 bg-slate-900/50 border-b border-slate-800 flex items-center justify-between px-8 backdrop-blur-md">
+      {/* Main Container */}
+      <main className="flex-1 flex flex-col overflow-hidden relative">
+        <header className="h-16 bg-slate-900/60 border-b border-slate-800 flex items-center justify-between px-8 backdrop-blur-xl z-10">
           <div className="flex items-center gap-4">
-            <h2 className="text-lg font-semibold text-white capitalize">{activeTab.replace('-', ' ')}</h2>
+            <h2 className="text-lg font-bold text-white tracking-tight capitalize">{activeTab.replace('-', ' ')}</h2>
             <div className="h-4 w-[1px] bg-slate-700"></div>
             
-            <div className="flex bg-slate-950 p-1 rounded-lg border border-slate-800">
+            <div className="flex bg-slate-950 p-1 rounded-lg border border-slate-800 shadow-inner">
                <button 
                 onClick={() => setDeploymentMode('Simulation')}
-                className={`px-3 py-1 text-[10px] font-bold rounded-md transition-all ${deploymentMode === 'Simulation' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-slate-500 hover:text-slate-300'}`}
+                className={`px-3 py-1.5 text-[10px] font-extrabold rounded-md transition-all ${deploymentMode === 'Simulation' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-slate-500 hover:text-slate-300'}`}
                >
-                 SIMULATION
+                 VIRTUAL
                </button>
                <button 
                 onClick={() => setDeploymentMode('Production')}
-                className={`px-3 py-1 text-[10px] font-bold rounded-md transition-all ${deploymentMode === 'Production' ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/20' : 'text-slate-500 hover:text-slate-300'}`}
+                className={`px-3 py-1.5 text-[10px] font-extrabold rounded-md transition-all ${deploymentMode === 'Production' ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/20' : 'text-slate-500 hover:text-slate-300'}`}
                >
-                 REAL HW (BRIDGE)
+                 HARDWARE
                </button>
             </div>
           </div>
           
           <div className="flex items-center gap-6">
-            <div className="relative group">
-              <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg blur opacity-20 group-hover:opacity-50 transition duration-1000 group-hover:duration-200"></div>
-              <button 
-                onClick={() => setActiveTab('orchestrator')}
-                className="relative bg-slate-900 px-4 py-2 rounded-lg text-sm font-medium border border-slate-700 hover:border-blue-500 transition-all flex items-center gap-2"
-              >
-                <Zap className="w-4 h-4 text-blue-400" />
-                Quick Deploy
-              </button>
-            </div>
-            
+            <button 
+              onClick={() => setAiDrawerOpen(true)}
+              className="relative p-2 bg-slate-900 border border-slate-800 rounded-xl hover:bg-slate-800 transition-all group"
+            >
+              <MessageSquare className="w-5 h-5 text-blue-400" />
+              <div className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-blue-600 rounded-full border-2 border-slate-900" />
+            </button>
+
             <div className="flex items-center gap-3">
-              <div className="text-right">
-                <p className="text-xs font-medium text-slate-200 leading-none">Admin User</p>
-                <p className="text-[10px] text-slate-500">Root Privileges</p>
+              <div className="text-right hidden sm:block">
+                <p className="text-xs font-bold text-slate-200 leading-none">Admin Cluster</p>
+                <p className="text-[10px] text-slate-500 font-medium">Root Access</p>
               </div>
-              <div className="w-10 h-10 bg-gradient-to-tr from-slate-700 to-slate-600 rounded-full flex items-center justify-center border border-slate-700">
-                <span className="text-sm font-bold">AD</span>
+              <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-xl flex items-center justify-center border border-blue-400/20 shadow-lg">
+                <span className="text-sm font-bold text-white">AD</span>
               </div>
             </div>
           </div>
         </header>
 
-        <div className="flex-1 overflow-y-auto p-8 scrollbar-hide">
+        <div className="flex-1 overflow-y-auto scroll-smooth">
           {renderContent()}
         </div>
+
+        {/* AI Assistant Drawer */}
+        <AiAssistant isOpen={isAiDrawerOpen} onClose={() => setAiDrawerOpen(false)} />
       </main>
     </div>
   );

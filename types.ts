@@ -33,3 +33,18 @@ export interface MetricPoint {
   time: string;
   value: number;
 }
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'model';
+  text: string;
+  timestamp: string;
+  thinking?: string;
+}
+
+export interface GroundingChunk {
+  maps?: {
+    uri: string;
+    title: string;
+  };
+}
